@@ -7,6 +7,8 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
+import android.util.Log;
+import android.util.Patterns;
 import android.view.View;
 import android.view.Window;
 import android.widget.Button;
@@ -14,6 +16,7 @@ import android.widget.CheckBox;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
@@ -27,13 +30,17 @@ import com.google.android.gms.auth.api.signin.GoogleSignIn;
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
 import com.google.android.gms.auth.api.signin.GoogleSignInClient;
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
+import com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes;
 import com.google.android.gms.common.SignInButton;
 import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.tasks.Task;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.firebase.auth.AuthCredential;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseAuthUserCollisionException;
 import com.google.firebase.auth.GoogleAuthProvider;
+
+import java.util.Objects;
 
 public class Login extends AppCompatActivity {
 
@@ -43,7 +50,9 @@ public class Login extends AppCompatActivity {
     private FirebaseAuth mAuth;
     private GoogleSignInClient googleSignInClient;
 
-    private static final int RC_SIGN_IN = 100;
+    private SignInButton btnGoogle;
+    private Button btnLogin;
+    private Button btnSignup;
 
     private static final String PREFS = "petfect_prefs";
     private static final String PREF_PREFERENCIAS_CONFIGURADAS = "preferencias_configuradas";
@@ -56,6 +65,9 @@ public class Login extends AppCompatActivity {
 
         etUser = findViewById(R.id.etUser);
         etPass = findViewById(R.id.etPass);
+        btnGoogle = findViewById(R.id.btnGoogle);
+        btnLogin = findViewById(R.id.login);
+        btnSignup = findViewById(R.id.signup);
 
         mAuth = FirebaseAuth.getInstance();
 
@@ -75,65 +87,71 @@ public class Login extends AppCompatActivity {
 
         googleSignInClient = GoogleSignIn.getClient(this, gso);
 
-        SignInButton btnGoogle = findViewById(R.id.btnGoogle);
-
         if (btnGoogle != null) {
             btnGoogle.setOnClickListener(v -> {
-                if (!terminosAceptados()) {
-                    mostrarDialogTerminos();
+                if (!checkTerminosOrShowDialog()) {
                     return;
                 }
-
+                setGoogleSignInLoading(true);
                 Intent signInIntent = googleSignInClient.getSignInIntent();
-                startActivityForResult(signInIntent, RC_SIGN_IN);
+                googleSignInLauncher.launch(signInIntent);
             });
+        }
+
+        if (btnLogin != null) {
+            btnLogin.setOnClickListener(v -> SignLogin(v));
+        }
+
+        if (btnSignup != null) {
+            btnSignup.setOnClickListener(v -> OpenSignup(v));
         }
     }
 
     public void SignLogin(View view) {
-        if (!terminosAceptados()) {
-            mostrarDialogTerminos();
+        if (!checkTerminosOrShowDialog()) {
             return;
         }
 
-        String email = etUser.getText().toString().trim();
-        String password = etPass.getText().toString().trim();
+        String email = Objects.requireNonNull(etUser.getText()).toString().trim();
+        String password = Objects.requireNonNull(etPass.getText()).toString().trim();
 
         if (email.isEmpty() || password.isEmpty()) {
-            Toast.makeText(this, "Completa todos los campos", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.completa_todos_los_campos), Toast.LENGTH_SHORT).show();
             return;
         }
 
+        if (!Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
+            etUser.setError(getString(R.string.error_email));
+            return;
+        }
+
+        setEmailLoginLoading(true);
+
         mAuth.signInWithEmailAndPassword(email, password)
-                .addOnCompleteListener(task -> {
+                .addOnCompleteListener(this, task -> {
+                    setEmailLoginLoading(false);
 
                     if (task.isSuccessful()) {
-
                         Toast.makeText(
                                 this,
-                                "Inicio de sesión correcto",
+                                getString(R.string.inicio_sesion_correcto),
                                 Toast.LENGTH_SHORT
                         ).show();
-
                         abrirPantallaDespuesDeLogin();
-
                     } else {
-
-                        Toast.makeText(
-                                this,
-                                "Error de autenticación",
-                                Toast.LENGTH_SHORT
-                        ).show();
+                        String errorMsg = getString(R.string.error_autenticacion);
+                        if (task.getException() != null) {
+                            errorMsg = task.getException().getMessage();
+                        }
+                        Toast.makeText(this, errorMsg, Toast.LENGTH_LONG).show();
                     }
                 });
     }
 
     public void OpenSignup(View view) {
-        if (!terminosAceptados()) {
-            mostrarDialogTerminos();
+        if (!checkTerminosOrShowDialog()) {
             return;
         }
-
         startActivity(new Intent(this, SignUp.class));
     }
 
@@ -143,7 +161,6 @@ public class Login extends AppCompatActivity {
                 prefs.getBoolean(PREF_PREFERENCIAS_CONFIGURADAS, false);
 
         Intent intent;
-
         if (preferenciasConfiguradas) {
             intent = new Intent(this, MainBab.class);
         } else {
@@ -162,10 +179,15 @@ public class Login extends AppCompatActivity {
 
     private void guardarTerminosAceptados() {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        prefs.edit().putBoolean(PREF_TERMINOS_ACEPTADOS, true).apply();
+    }
 
-        prefs.edit()
-                .putBoolean(PREF_TERMINOS_ACEPTADOS, true)
-                .apply();
+    private boolean checkTerminosOrShowDialog() {
+        if (!terminosAceptados()) {
+            mostrarDialogTerminos();
+            return false;
+        }
+        return true;
     }
 
     private void mostrarDialogTerminos() {
@@ -242,7 +264,6 @@ public class Login extends AppCompatActivity {
                             getString(R.string.debes_aceptar_terminos),
                             Toast.LENGTH_SHORT
                     ).show();
-
                     return;
                 }
 
@@ -267,48 +288,114 @@ public class Login extends AppCompatActivity {
         }
     }
 
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
+    // ActivityResultLauncher for Google Sign-In (replaces deprecated onActivityResult)
+    private final androidx.activity.result.ActivityResultLauncher<Intent> googleSignInLauncher =
+            registerForActivityResult(
+                    new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+                    result -> {
+                        setGoogleSignInLoading(false);
+                        if (result.getResultCode() == RESULT_OK) {
+                            Task<GoogleSignInAccount> task =
+                                    GoogleSignIn.getSignedInAccountFromIntent(result.getData());
+                            try {
+                                GoogleSignInAccount account = task.getResult(ApiException.class);
+                                if (account != null && account.getIdToken() != null) {
+                                    firebaseAuthWithGoogle(account.getIdToken());
+                                } else {
+                                    Toast.makeText(
+                                            this,
+                                            getString(R.string.error_google_sign_in),
+                                            Toast.LENGTH_SHORT
+                                    ).show();
+                                }
+                            } catch (ApiException e) {
+                                handleGoogleSignInError(e);
+                            }
+                        } else {
+                            Toast.makeText(
+                                    this,
+                                    getString(R.string.error_google_sign_in),
+                                    Toast.LENGTH_SHORT
+                            ).show();
+                        }
+                    }
+            );
 
-        if (requestCode == RC_SIGN_IN) {
-
-            Task<GoogleSignInAccount> task =
-                    GoogleSignIn.getSignedInAccountFromIntent(data);
-
-            try {
-                GoogleSignInAccount account = task.getResult(ApiException.class);
-                firebaseAuthWithGoogle(account.getIdToken());
-
-            } catch (ApiException e) {
-                Toast.makeText(
-                        this,
-                        "Error Google Sign-In",
-                        Toast.LENGTH_SHORT
-                ).show();
-            }
+    private void handleGoogleSignInError(ApiException e) {
+        String mensaje;
+        switch (e.getStatusCode()) {
+            case GoogleSignInStatusCodes.SIGN_IN_CANCELLED:
+                mensaje = "Inicio de sesión cancelado";
+                break;
+            case GoogleSignInStatusCodes.NETWORK_ERROR:
+                mensaje = "Error de red. Intenta de nuevo";
+                break;
+            case GoogleSignInStatusCodes.DEVELOPER_ERROR:
+                mensaje = "Error de configuración. Contacta soporte";
+                Log.e("Login", "Google Sign-In config error", e);
+                break;
+            case GoogleSignInStatusCodes.INTERNAL_ERROR:
+                mensaje = "Error interno. Intenta más tarde";
+                break;
+            default:
+                mensaje = getString(R.string.error_google_sign_in) + ": " + e.getMessage();
         }
+        Toast.makeText(this, mensaje, Toast.LENGTH_LONG).show();
     }
 
     private void firebaseAuthWithGoogle(String idToken) {
         AuthCredential credential =
                 GoogleAuthProvider.getCredential(idToken, null);
 
+        setGoogleSignInLoading(true);
+
         mAuth.signInWithCredential(credential)
                 .addOnCompleteListener(this, task -> {
+                    setGoogleSignInLoading(false);
 
                     if (task.isSuccessful()) {
-
                         abrirPantallaDespuesDeLogin();
-
                     } else {
-
-                        Toast.makeText(
-                                this,
-                                "Error autenticando con Google",
-                                Toast.LENGTH_SHORT
-                        ).show();
+                        Exception exception = task.getException();
+                        if (exception instanceof FirebaseAuthUserCollisionException) {
+                            Toast.makeText(
+                                    this,
+                                    "Esta cuenta ya existe con otro método de acceso. Inicia sesión con email.",
+                                    Toast.LENGTH_LONG
+                            ).show();
+                        } else {
+                            Toast.makeText(
+                                    this,
+                                    getString(R.string.error_autenticando_google),
+                                    Toast.LENGTH_SHORT
+                            ).show();
+                        }
                     }
                 });
+    }
+
+    private void setGoogleSignInLoading(boolean loading) {
+        if (btnGoogle != null) {
+            btnGoogle.setEnabled(!loading);
+        }
+        if (btnLogin != null) {
+            btnLogin.setEnabled(!loading);
+        }
+        if (btnSignup != null) {
+            btnSignup.setEnabled(!loading);
+        }
+    }
+
+    private void setEmailLoginLoading(boolean loading) {
+        if (btnLogin != null) {
+            btnLogin.setEnabled(!loading);
+            btnLogin.setText(loading ? getString(R.string.cargando) : getString(R.string.login));
+        }
+        if (btnGoogle != null) {
+            btnGoogle.setEnabled(!loading);
+        }
+        if (btnSignup != null) {
+            btnSignup.setEnabled(!loading);
+        }
     }
 }

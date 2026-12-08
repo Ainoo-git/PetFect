@@ -1,5 +1,8 @@
 {
   "projects": {
-    "default": "petfect-bcdbc"
-  }
+    "default": "petfect-bcdbc",
+    "PetFect": "petfect-bcdbc"
+  },
+  "targets": {},
+  "etags": {}
 }

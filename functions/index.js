@@ -1,13 +1,13 @@
-const {onDocumentCreated} = require("firebase-functions/v2/firestore");
+const functions = require("firebase-functions");
 const admin = require("firebase-admin");
 
 admin.initializeApp();
 
-exports.onMascotaCreated = onDocumentCreated(
-    "mascotas/{mascotaId}",
-    async (event) => {
-      const mascota = event.data.data();
-      const mascotaId = event.params.mascotaId;
+exports.onMascotaCreated = functions.firestore
+    .document("mascotas/{mascotaId}")
+    .onCreate(async (snap, context) => {
+      const mascota = snap.data();
+      const mascotaId = context.params.mascotaId;
 
       const nombre = mascota.nombre || "Una mascota";
       const estado = mascota.estado || "";
@@ -24,8 +24,8 @@ exports.onMascotaCreated = onDocumentCreated(
         cuerpo = `${nombre} busca un nuevo hogar`;
       }
 
+      // Icono por estado (debe existir en res/drawable de la app)
       let icono = "campana_noti";
-
       if (estado === "perdido") {
         icono = "puntero_perdido";
       } else if (estado === "adopcion") {
@@ -39,8 +39,8 @@ exports.onMascotaCreated = onDocumentCreated(
         },
         android: {
           notification: {
-            icon: icono
-          }
+            icon: icono,
+          },
         },
         data: {
           mascotaId: mascotaId,
@@ -50,20 +50,11 @@ exports.onMascotaCreated = onDocumentCreated(
         },
         topic: "allUsers",
       };
-      const message = {
-        topic: "allUsers",
-        data: {
-          title: titulo,
-          body: cuerpo,
-          mascotaId: mascotaId,
-          nombre: nombre,
-          estado: estado,
-          tipo: tipo,
-        },
-      };
 
-      await admin.messaging().send(message);
-
-      console.log("Notificación enviada:", nombre);
-    },
-);
+      try {
+        await admin.messaging().send(message);
+        console.log("Notificación enviada:", nombre);
+      } catch (error) {
+        console.error("Error enviando notificación:", error);
+      }
+    });

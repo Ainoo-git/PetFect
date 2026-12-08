@@ -185,6 +185,7 @@
     <string name="proveedor_openai">Proveedor: OpenAI</string>
     <string name="fuente_chatgpt">Fuente: https://chatgpt.com/</string>
     <string name="ultima_actualizacion_2026">Última actualización: 2026</string>
+    <string name="default_web_client_id" translatable="false">186211507177-ssa44hivirsb6nk2smb22rkt1jacejtd.apps.googleusercontent.com</string>
     <string name="en_petfect_valoramos_tu_privacidad_y_trabajamos_pa">En PetFect valoramos tu privacidad y trabajamos para proteger tu información personal de manera transparente y segura. Esta Política de Privacidad explica qué datos recopilamos, cómo los usamos y cuáles son tus derechos.</string>
     <string name="activity_politica_privacidad_1_responsable_del_tra">1. Responsable del tratamiento</string>
     <string name="equipo_de_desarrollo_petfect_correo_petfect26_gmai">Equipo de desarrollo PetFect\nCorreo: petfect26@gmail.com</string>
@@ -238,7 +239,7 @@
     <string name="notificaciones_descripcion">Activa las notificaciones para recibir avisos cuando se publique una mascota perdida o en adopción.</string>
     <string name="foto_mascota">Foto de la mascota</string>
     <string name="guardar_mascota">Guardar mascota</string>
-    <string name="error_general">Error: %1$s</string>
+    <string name="error_general">Error: %s</string>
     <string name="debes_iniciar_sesion">Debes iniciar sesión</string>
     <string name="subiendo_imagen">Subiendo imagen...</string>
     <string name="error_al_publicar_detalle">Error al publicar: %1$s</string>
